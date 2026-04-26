@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>YarnGuard — Textile Mill Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+/* ═══════════════════════════════════════════
+   THEME TOKENS
+═══════════════════════════════════════════ */
+[data-theme="dark"] {
+  --bg:          #0d0f14;
+  --bg2:         #13161e;
+  --bg3:         #1a1e28;
+  --border:      rgba(255,255,255,0.07);
+  --border-med:  rgba(255,255,255,0.12);
+  --text:        #e8ecf4;
+  --text2:       #8892a4;
+  --text3:       #4d5666;
+  --card-bg:     #13161e;
+  --card-hover:  #1a1e28;
+  --shadow:      0 4px 24px rgba(0,0,0,0.4);
+  --ok-bg:       rgba(16,185,129,0.12);
+  --break-bg:    rgba(239,68,68,0.14);
+  --accent:      #6366f1;
+  --accent2:     #818cf8;
+}
+[data-theme="light"] {
+  --bg:          #f0f2f7;
+  --bg2:         #ffffff;
+  --bg3:         #e8ebf3;
+  --border:      rgba(0,0,0,0.07);
+  --border-med:  rgba(0,0,0,0.12);
+  --text:        #1a1e2e;
+  --text2:       #5a6277;
+  --text3:       #9aa0b4;
+  --card-bg:     #ffffff;
+  --card-hover:  #f5f7fc;
+  --shadow:      0 4px 24px rgba(0,0,0,0.08);
+  --ok-bg:       rgba(16,185,129,0.08);
+  --break-bg:    rgba(239,68,68,0.08);
+  --accent:      #4f46e5;
+  --accent2:     #6366f1;
+}
+
+/* ═══════════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px;scroll-behavior:smooth}
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  transition:background .3s,color .3s;
+}
+
+/* ═══════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════ */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:100;
+  backdrop-filter:blur(12px);
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{
+  width:32px;height:32px;border-radius:8px;
+  background:linear-gradient(135deg,#6366f1,#ec4899);
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+}
+.logo-text{font-family:'Space Mono',monospace;font-size:14px;font-weight:700;letter-spacing:0.04em}
+.logo-sub{font-size:10px;color:var(--text2);margin-top:1px}
+
+.topbar-center{display:flex;flex-direction:column;align-items:center;gap:2px}
+.live-clock{
+  font-family:'Space Mono',monospace;font-size:18px;font-weight:700;
+  color:var(--text);letter-spacing:.05em;
+}
+.live-date{font-size:11px;color:var(--text2)}
+
+.topbar-right{display:flex;align-items:center;gap:10px}
+.conn-badge{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:20px;font-size:11px;font-weight:600;
+  background:var(--bg3);border:1px solid var(--border-med);
+}
+.conn-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.conn-badge.online .conn-dot{background:#10b981;box-shadow:0 0 6px #10b981}
+.conn-badge.offline .conn-dot{background:#ef4444}
+
+.btn-pill{
+  padding:6px 14px;border-radius:20px;border:1px solid var(--border-med);
+  background:var(--bg3);color:var(--text2);font-size:11px;font-weight:600;
+  cursor:pointer;transition:all .2s;letter-spacing:.04em;
+}
+.btn-pill:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-pill.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* ═══════════════════════════════════════════
+   BREAK BANNER
+═══════════════════════════════════════════ */
+.break-banner{
+  display:none;
+  background:linear-gradient(90deg,#dc2626,#ef4444);
+  color:#fff;padding:10px 28px;
+  font-size:13px;font-weight:700;letter-spacing:.05em;
+  align-items:center;justify-content:space-between;
+  animation:bannerPulse 1s ease-in-out infinite alternate;
+}
+.break-banner.show{display:flex}
+@keyframes bannerPulse{from{opacity:.9}to{opacity:1}}
+
+/* ═══════════════════════════════════════════
+   MAIN LAYOUT
+═══════════════════════════════════════════ */
+.main{padding:22px 28px;max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+
+/* ═══════════════════════════════════════════
+   ZONE CARDS
+═══════════════════════════════════════════ */
+.zones-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+.zone-card{
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:16px;padding:22px;
+  transition:all .3s;position:relative;overflow:hidden;
+}
+.zone-card::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at top-left,rgba(99,102,241,.06) 0%,transparent 60%);
+  pointer-events:none;
+}
+.zone-card.ok{border-color:rgba(16,185,129,.25);background:var(--ok-bg)}
+.zone-card.break-active{
+  border-color:rgba(239,68,68,.5);background:var(--break-bg);
+  animation:cardPulse 1.2s ease-in-out infinite;
+}
+@keyframes cardPulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0);}
+  50%{box-shadow:0 0 0 8px rgba(239,68,68,.15);}
+}
+
+.zone-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.zone-name{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:var(--text2);letter-spacing:.08em}
+.zone-status-badge{
+  padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.06em;
+  transition:all .3s;
+}
+.zone-status-badge.ok{background:rgba(16,185,129,.15);color:#10b981;border:1px solid rgba(16,185,129,.3)}
+.zone-status-badge.brk{background:rgba(239,68,68,.2);color:#ef4444;border:1px solid rgba(239,68,68,.4);
+  animation:badgeBlink .6s step-end infinite}
+@keyframes badgeBlink{50%{opacity:.3}}
+
+.zone-main{display:flex;align-items:flex-end;justify-content:space-between}
+.zone-indicator{
+  width:60px;height:60px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;transition:all .3s;flex-shrink:0;
+}
+.zone-indicator.ok{background:rgba(16,185,129,.15);box-shadow:0 0 20px rgba(16,185,129,.2)}
+.zone-indicator.brk{background:rgba(239,68,68,.2);box-shadow:0 0 20px rgba(239,68,68,.3);
+  animation:indicatorPulse 1s ease-in-out infinite}
+@keyframes indicatorPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+
+.zone-stats{text-align:right}
+.zone-break-count{font-family:'Space Mono',monospace;font-size:32px;font-weight:700;line-height:1}
+.zone-break-label{font-size:11px;color:var(--text2);margin-top:3px}
+.zone-last-break{font-size:10px;color:var(--text3);margin-top:6px;font-family:'Space Mono',monospace}
+
+/* Demo buttons */
+.zone-demo-btns{display:flex;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.demo-btn{
+  flex:1;padding:6px;border-radius:8px;border:1px solid var(--border-med);
+  font-size:10px;font-weight:700;cursor:pointer;letter-spacing:.04em;
+  background:var(--bg3);color:var(--text2);transition:all .2s;
+}
+.demo-btn.break{border-color:rgba(239,68,68,.4);color:#ef4444}
+.demo-btn.break:hover{background:rgba(239,68,68,.15)}
+.demo-btn.restore{border-color:rgba(16,185,129,.4);color:#10b981}
+.demo-btn.restore:hover{background:rgba(16,185,129,.15)}
+
+/* ═══════════════════════════════════════════
+   STATS ROW
+═══════════════════════════════════════════ */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+
+.stat-card{
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:14px;padding:18px;transition:all .2s;
+}
+.stat-card:hover{border-color:var(--border-med);transform:translateY(-1px)}
+.stat-label{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.stat-value{font-family:'Space Mono',monospace;font-size:26px;font-weight:700;line-height:1}
+.stat-sub{font-size:11px;color:var(--text2);margin-top:4px}
+.stat-card.accent{border-color:rgba(99,102,241,.3);background:rgba(99,102,241,.05)}
+.stat-card.red{border-color:rgba(239,68,68,.3);background:rgba(239,68,68,.05)}
+.stat-card.green{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.05)}
+.stat-card.yellow{border-color:rgba(234,179,8,.3);background:rgba(234,179,8,.05)}
+
+/* ═══════════════════════════════════════════
+   BOTTOM GRID (log + analytics)
+═══════════════════════════════════════════ */
+.bottom-grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+
+/* ═══════════════════════════════════════════
+   BREAK LOG
+═══════════════════════════════════════════ */
+.panel{
+  background:var(--card-bg);border:1px solid var(--border);
+  border-radius:16px;overflow:hidden;
+}
+.panel-header{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.panel-title{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.06em}
+.panel-badge{
+  font-size:10px;padding:3px 10px;border-radius:12px;
+  background:var(--bg3);color:var(--text2);font-weight:600;
+}
+
+/* Calendar date filter */
+.date-filter{display:flex;align-items:center;gap:8px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--bg3)}
+.date-filter label{font-size:10px;color:var(--text2);font-weight:600;letter-spacing:.05em}
+.date-input{
+  padding:5px 10px;border-radius:8px;border:1px solid var(--border-med);
+  background:var(--bg2);color:var(--text);font-size:11px;
+  font-family:'DM Sans',sans-serif;cursor:pointer;
+}
+.date-input:focus{outline:none;border-color:var(--accent)}
+.filter-clear{
+  padding:5px 10px;border-radius:8px;border:1px solid var(--border-med);
+  background:transparent;color:var(--text2);font-size:10px;font-weight:600;
+  cursor:pointer;transition:all .2s;
+}
+.filter-clear:hover{border-color:var(--accent);color:var(--accent)}
+
+.log-table-wrap{overflow-y:auto;max-height:340px}
+.log-table{width:100%;border-collapse:collapse}
+.log-table thead th{
+  padding:10px 20px;text-align:left;
+  font-size:9px;font-weight:700;letter-spacing:.1em;color:var(--text3);
+  text-transform:uppercase;background:var(--bg3);
+  position:sticky;top:0;
+}
+.log-table tbody tr{
+  border-bottom:1px solid var(--border);transition:background .15s;cursor:default;
+}
+.log-table tbody tr:hover{background:var(--card-hover)}
+.log-table td{padding:10px 20px;font-size:12px}
+.log-table td:first-child{font-family:'Space Mono',monospace;font-size:11px}
+.zone-chip{
+  display:inline-block;padding:2px 10px;border-radius:12px;
+  font-size:10px;font-weight:700;letter-spacing:.05em;
+}
+.zone-chip.z1{background:rgba(99,102,241,.15);color:#818cf8}
+.zone-chip.z2{background:rgba(236,72,153,.15);color:#f472b6}
+.loss-cell{color:#ef4444;font-family:'Space Mono',monospace;font-weight:700}
+.downtime-cell{color:#f59e0b;font-family:'Space Mono',monospace}
+.empty-log{padding:40px;text-align:center;color:var(--text3);font-size:12px}
+
+/* ═══════════════════════════════════════════
+   RIGHT SIDE PANEL
+═══════════════════════════════════════════ */
+.right-col{display:flex;flex-direction:column;gap:14px}
+
+/* Period selector */
+.period-tabs{display:flex;gap:6px;padding:14px 20px;border-bottom:1px solid var(--border)}
+.ptab{
+  flex:1;padding:6px;border-radius:8px;border:1px solid var(--border);
+  background:transparent;color:var(--text2);font-size:10px;font-weight:700;
+  cursor:pointer;letter-spacing:.05em;transition:all .2s;
+}
+.ptab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.summary-grid{display:flex;flex-direction:column;gap:0}
+.summary-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 20px;border-bottom:1px solid var(--border);
+}
+.summary-row:last-child{border-bottom:none}
+.s-label{font-size:11px;color:var(--text2)}
+.s-val{font-family:'Space Mono',monospace;font-size:13px;font-weight:700}
+.s-val.red{color:#ef4444}
+.s-val.green{color:#10b981}
+.s-val.yellow{color:#f59e0b}
+.s-val.indigo{color:#818cf8}
+
+/* ThingSpeak */
+.ts-panel .ts-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:10px 20px;border-bottom:1px solid var(--border);font-size:11px;
+}
+.ts-link{
+  display:block;padding:10px 20px;text-align:center;
+  color:var(--accent);font-size:11px;font-weight:600;text-decoration:none;
+  border-top:1px solid var(--border);
+}
+.ts-link:hover{text-decoration:underline}
+
+/* Settings */
+.settings-form{padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.field-row{display:flex;flex-direction:column;gap:4px}
+.field-label{font-size:10px;font-weight:600;color:var(--text2);letter-spacing:.06em}
+.field-input{
+  padding:8px 12px;border-radius:8px;border:1px solid var(--border-med);
+  background:var(--bg3);color:var(--text);font-size:12px;
+  font-family:'DM Sans',sans-serif;
+}
+.field-input:focus{outline:none;border-color:var(--accent)}
+.save-btn{
+  padding:9px;border-radius:9px;border:none;
+  background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+  cursor:pointer;letter-spacing:.05em;transition:opacity .2s;
+}
+.save-btn:hover{opacity:.85}
+.reset-btn{
+  padding:9px;border-radius:9px;border:1px solid rgba(239,68,68,.4);
+  background:rgba(239,68,68,.08);color:#ef4444;font-size:11px;font-weight:700;
+  cursor:pointer;letter-spacing:.04em;transition:all .2s;
+}
+.reset-btn:hover{background:rgba(239,68,68,.18)}
+
+/* ═══════════════════════════════════════════
+   MINI BREAK CHART (bar chart)
+═══════════════════════════════════════════ */
+.mini-chart{padding:16px 20px}
+.chart-bars{display:flex;align-items:flex-end;gap:3px;height:60px;margin-bottom:8px}
+.bar{
+  flex:1;border-radius:3px 3px 0 0;min-height:3px;
+  transition:height .4s ease,background .3s;
+}
+.bar.z1{background:rgba(99,102,241,.7)}
+.bar.z2{background:rgba(236,72,153,.7)}
+.chart-labels{display:flex;gap:3px}
+.chart-label{flex:1;text-align:center;font-size:8px;color:var(--text3);font-family:'Space Mono',monospace}
+
+/* ═══════════════════════════════════════════
+   VIBRATION INDICATOR
+═══════════════════════════════════════════ */
+.vib-pill{
+  display:flex;align-items:center;gap:6px;padding:5px 12px;
+  border-radius:20px;font-size:10px;font-weight:600;
+  background:var(--bg3);border:1px solid var(--border-med);color:var(--text2);
+}
+.vib-dot{width:6px;height:6px;border-radius:50%;background:#4d5666;transition:all .3s}
+.vib-dot.active{background:#f59e0b;box-shadow:0 0 6px #f59e0b;animation:vibPulse 1s ease infinite}
+@keyframes vibPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.4)}}
+
+/* ═══════════════════════════════════════════
+   SCROLLBAR
+═══════════════════════════════════════════ */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-med);border-radius:4px}
+
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:999;
+  padding:12px 20px;border-radius:12px;
+  background:var(--accent);color:#fff;font-size:12px;font-weight:600;
+  box-shadow:var(--shadow);
+  transform:translateY(80px);opacity:0;transition:all .3s;pointer-events:none;
+}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ═══════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════ */
+@media(max-width:1000px){
+  .bottom-grid{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:600px){
+  .zones-row{grid-template-columns:1fr}
+  .stats-row{grid-template-columns:repeat(2,1fr)}
+  .topbar-center{display:none}
+  .main{padding:14px}
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🧵</div>
+    <div>
+      <div class="logo-text">YARNGUARD</div>
+      <div class="logo-sub" id="logoSub">Textile Mill Monitor</div>
+    </div>
+  </div>
+
+  <div class="topbar-center">
+    <div class="live-clock" id="liveClock">00:00:00</div>
+    <div class="live-date" id="liveDate">—</div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="vib-pill">
+      <div class="vib-dot" id="vibDot"></div>
+      <span id="vibLabel">VIB: OFF</span>
+    </div>
+    <div class="conn-badge offline" id="connBadge">
+      <div class="conn-dot"></div>
+      <span id="connText">Connecting…</span>
+    </div>
+    <button class="btn-pill" id="tamilBtn" onclick="toggleLang()">தமிழ்</button>
+    <button class="btn-pill" id="themeBtn" onclick="toggleTheme()">☀ Light</button>
+  </div>
+</header>
+
+<!-- BREAK BANNER -->
+<div class="break-banner" id="breakBanner">
+  <span id="bannerText">⚠ YARN BREAK DETECTED</span>
+  <button style="background:none;border:1px solid rgba(255,255,255,.4);color:#fff;padding:3px 12px;border-radius:12px;cursor:pointer;font-size:11px;font-weight:700" onclick="dismissBanner()">DISMISS</button>
+</div>
+
+<main class="main">
+
+  <!-- ZONE CARDS -->
+  <div class="zones-row">
+    <!-- Zone 1 -->
+    <div class="zone-card" id="zoneCard1">
+      <div class="zone-header">
+        <span class="zone-name" id="z1Name">ZONE 1 — MACHINE 1</span>
+        <span class="zone-status-badge ok" id="z1Badge">OK</span>
+      </div>
+      <div class="zone-main">
+        <div class="zone-indicator ok" id="z1Indicator">🟢</div>
+        <div class="zone-stats">
+          <div class="zone-break-count" id="z1Count">0</div>
+          <div class="zone-break-label" id="z1CountLabel">breaks today</div>
+          <div class="zone-last-break" id="z1LastBreak">—</div>
+        </div>
+      </div>
+      <div class="zone-demo-btns">
+        <button class="demo-btn break" onclick="manualBreak(1)" id="dBtn1">⚡ SIMULATE BREAK</button>
+        <button class="demo-btn restore" onclick="manualRestore(1)" id="dRBtn1">✓ RESTORE</button>
+      </div>
+    </div>
+
+    <!-- Zone 2 -->
+    <div class="zone-card" id="zoneCard2">
+      <div class="zone-header">
+        <span class="zone-name" id="z2Name">ZONE 2 — MACHINE 2</span>
+        <span class="zone-status-badge ok" id="z2Badge">OK</span>
+      </div>
+      <div class="zone-main">
+        <div class="zone-indicator ok" id="z2Indicator">🟢</div>
+        <div class="zone-stats">
+          <div class="zone-break-count" id="z2Count">0</div>
+          <div class="zone-break-label" id="z2CountLabel">breaks today</div>
+          <div class="zone-last-break" id="z2LastBreak">—</div>
+        </div>
+      </div>
+      <div class="zone-demo-btns">
+        <button class="demo-btn break" onclick="manualBreak(2)" id="dBtn2">⚡ SIMULATE BREAK</button>
+        <button class="demo-btn restore" onclick="manualRestore(2)" id="dRBtn2">✓ RESTORE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS ROW -->
+  <div class="stats-row">
+    <div class="stat-card accent">
+      <div class="stat-label" id="slTotal">Total Breaks</div>
+      <div class="stat-value" id="svTotal">—</div>
+      <div class="stat-sub" id="ssubTotal">this session</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-label" id="slLoss">Production Loss</div>
+      <div class="stat-value" id="svLoss">₹—</div>
+      <div class="stat-sub" id="ssubLoss">today</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label" id="slDown">Downtime</div>
+      <div class="stat-value" id="svDown">— min</div>
+      <div class="stat-sub" id="ssubDown">today</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label" id="slWorst">Worst Zone</div>
+      <div class="stat-value" id="svWorst">—</div>
+      <div class="stat-sub" id="ssubWorst">most breaks</div>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+
+    <!-- BREAK LOG -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title" id="logTitle">📋 BREAK LOG</span>
+        <span class="panel-badge" id="logCount">0 entries</span>
+      </div>
+      <div class="date-filter">
+        <label id="filterLabel">FILTER DATE:</label>
+        <input type="date" class="date-input" id="dateFilter" onchange="filterLog()"/>
+        <button class="filter-clear" onclick="clearFilter()" id="clearFilterBtn">Clear</button>
+      </div>
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th id="thDate">DATE</th>
+              <th id="thTime">TIME</th>
+              <th id="thZone">ZONE</th>
+              <th id="thDown">DOWNTIME</th>
+              <th id="thLoss">LOSS (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="5" class="empty-log" id="emptyLog">Loading break log…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right-col">
+
+      <!-- PERIOD STATS -->
+      <div class="panel">
+        <div class="period-tabs">
+          <button class="ptab active" onclick="setPeriod('today',this)" id="ptToday">Today</button>
+          <button class="ptab" onclick="setPeriod('month',this)" id="ptMonth">Month</button>
+          <button class="ptab" onclick="setPeriod('total',this)" id="ptTotal">All Time</button>
+        </div>
+        <div class="summary-grid" id="summaryGrid">
+          <div class="summary-row"><span class="s-label" id="sBreaks">Total Breaks</span><span class="s-val indigo" id="pvBreaks">—</span></div>
+          <div class="summary-row"><span class="s-label" id="sZ1">Zone 1</span><span class="s-val" id="pvZ1">—</span></div>
+          <div class="summary-row"><span class="s-label" id="sZ2">Zone 2</span><span class="s-val" id="pvZ2">—</span></div>
+          <div class="summary-row"><span class="s-label" id="sDowntime">Downtime</span><span class="s-val yellow" id="pvDown">— min</span></div>
+          <div class="summary-row"><span class="s-label" id="sLoss">Loss</span><span class="s-val red" id="pvLoss">₹—</span></div>
+        </div>
+        <!-- Mini bar chart -->
+        <div class="mini-chart">
+          <div class="chart-bars" id="chartBars"></div>
+          <div class="chart-labels" id="chartLabels"></div>
+        </div>
+      </div>
+
+      <!-- THINGSPEAK -->
+      <div class="panel ts-panel">
+        <div class="panel-header">
+          <span class="panel-title">☁ THINGSPEAK CLOUD</span>
+          <span class="panel-badge" id="tsBadge">Syncing…</span>
+        </div>
+        <div class="ts-row"><span>Zone 1 Status</span><span id="tsZ1" style="font-family:'Space Mono',monospace;font-size:11px">—</span></div>
+        <div class="ts-row"><span>Zone 2 Status</span><span id="tsZ2" style="font-family:'Space Mono',monospace;font-size:11px">—</span></div>
+        <div class="ts-row"><span>Breaks (Z1)</span><span id="tsB1" style="font-family:'Space Mono',monospace;font-size:11px">—</span></div>
+        <div class="ts-row"><span>Breaks (Z2)</span><span id="tsB2" style="font-family:'Space Mono',monospace;font-size:11px">—</span></div>
+        <div class="ts-row"><span>Loss ₹</span><span id="tsLoss" style="font-family:'Space Mono',monospace;font-size:11px;color:#ef4444">—</span></div>
+        <a href="#" class="ts-link" id="tsLink" target="_blank">View on ThingSpeak ↗</a>
+      </div>
+
+      <!-- SETTINGS -->
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title" id="settingsTitle">⚙ SETTINGS</span>
+        </div>
+        <div class="settings-form">
+          <div class="field-row">
+            <label class="field-label" id="rateLabel">₹ RATE PER MINUTE</label>
+            <input class="field-input" type="number" id="rateInput" value="2.5" step="0.1" min="0"/>
+          </div>
+          <div class="field-row">
+            <label class="field-label" id="dtLabel">DOWNTIME PER BREAK (DISPLAY MIN)</label>
+            <input class="field-input" type="number" id="dtInput" value="1" step="0.5" min="0.1"/>
+          </div>
+          <button class="save-btn" onclick="saveSettings()" id="saveBtn">SAVE SETTINGS</button>
+          <button class="reset-btn" onclick="resetAll()" id="resetBtn">🗑 RESET ALL BREAK DATA</button>
+        </div>
+      </div>
+
+    </div><!-- /right-col -->
+  </div><!-- /bottom-grid -->
+
+</main>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let lang       = 'en';
+let theme      = 'dark';
+let period     = 'today';
+let allLog     = [];
+let filterDate = '';
+let lastBanner = 0;
+
+const T = {
+  en: {
+    logoSub:'Textile Mill Monitor', z1Name:'ZONE 1 — MACHINE 1', z2Name:'ZONE 2 — MACHINE 2',
+    ok:'✓ OK', brk:'✗ BREAK',
+    z1CountLabel:'breaks today', z2CountLabel:'breaks today',
+    dBtn:'⚡ SIMULATE BREAK', dRBtn:'✓ RESTORE',
+    slTotal:'Total Breaks', slLoss:'Production Loss', slDown:'Downtime', slWorst:'Worst Zone',
+    ssubTotal:'this session', ssubLoss:'today', ssubDown:'today', ssubWorst:'most breaks',
+    logTitle:'📋 BREAK LOG', filterLabel:'FILTER DATE:', clearFilterBtn:'Clear',
+    thDate:'DATE', thTime:'TIME', thZone:'ZONE', thDown:'DOWNTIME', thLoss:'LOSS (₹)',
+    emptyLog:'No breaks recorded yet',
+    sBreaks:'Total Breaks', sZ1:'Zone 1 Breaks', sZ2:'Zone 2 Breaks',
+    sDowntime:'Downtime', sLoss:'Production Loss',
+    settingsTitle:'⚙ SETTINGS', rateLabel:'₹ RATE PER MINUTE',
+    dtLabel:'DOWNTIME PER BREAK (DISPLAY MIN)', saveBtn:'SAVE SETTINGS',
+    resetBtn:'🗑 RESET ALL BREAK DATA',
+    ptToday:'Today', ptMonth:'Month', ptTotal:'All Time',
+    tamilBtn:'தமிழ்', themeLight:'☀ Light', themeDark:'🌙 Dark',
+    vibOn:'VIB: ON', vibOff:'VIB: OFF',
+    conn:'Connected', disconn:'Disconnected',
+    minUnit:'min', entries:'entries',
+    bannerBreak:'⚠ YARN BREAK — ZONE',
+  },
+  ta: {
+    logoSub:'நெசவு ஆலை கண்காணிப்பு', z1Name:'மண்டலம் 1 — இயந்திரம் 1', z2Name:'மண்டலம் 2 — இயந்திரம் 2',
+    ok:'✓ சரி', brk:'✗ உடைந்தது',
+    z1CountLabel:'இன்று உடைந்தது', z2CountLabel:'இன்று உடைந்தது',
+    dBtn:'⚡ உடைப்பு சோதனை', dRBtn:'✓ மீட்டமை',
+    slTotal:'மொத்த உடைப்புகள்', slLoss:'உற்பத்தி இழப்பு', slDown:'நிறுத்த நேரம்', slWorst:'மோசமான மண்டலம்',
+    ssubTotal:'இந்த அமர்வு', ssubLoss:'இன்று', ssubDown:'இன்று', ssubWorst:'அதிக உடைப்பு',
+    logTitle:'📋 உடைப்பு பதிவு', filterLabel:'தேதி வடிகட்டி:', clearFilterBtn:'அழி',
+    thDate:'தேதி', thTime:'நேரம்', thZone:'மண்டலம்', thDown:'நிறுத்த நேரம்', thLoss:'இழப்பு (₹)',
+    emptyLog:'இன்னும் உடைப்பு பதிவு இல்லை',
+    sBreaks:'மொத்த உடைப்புகள்', sZ1:'மண்டலம் 1', sZ2:'மண்டலம் 2',
+    sDowntime:'நிறுத்த நேரம்', sLoss:'உற்பத்தி இழப்பு',
+    settingsTitle:'⚙ அமைப்புகள்', rateLabel:'₹ நிமிடத்திற்கு விகிதம்',
+    dtLabel:'ஒரு உடைப்புக்கு நேரம் (நிமிடம்)', saveBtn:'சேமி',
+    resetBtn:'🗑 அனைத்து தரவையும் அழி',
+    ptToday:'இன்று', ptMonth:'மாதம்', ptTotal:'மொத்தம்',
+    tamilBtn:'English', themeLight:'☀ ஒளி', themeDark:'🌙 இருள்',
+    vibOn:'அதிர்வு: உள்ளது', vibOff:'அதிர்வு: இல்லை',
+    conn:'இணைக்கப்பட்டது', disconn:'இணைப்பு இல்லை',
+    minUnit:'நிமிடம்', entries:'பதிவுகள்',
+    bannerBreak:'⚠ நூல் உடைந்தது — மண்டலம்',
+  }
+};
+function t(key){ return (T[lang][key] || T['en'][key] || key) }
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+function updateClock(){
+  const now = new Date();
+  document.getElementById('liveClock').textContent =
+    now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  document.getElementById('liveDate').textContent =
+    now.toLocaleDateString('en-IN',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+}
+setInterval(updateClock,1000);
+updateClock();
+
+// ═══════════════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════════════
+function toggleTheme(){
+  theme = theme==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',theme);
+  document.getElementById('themeBtn').textContent = theme==='dark' ? t('themeLight') : t('themeDark');
+}
+
+// ═══════════════════════════════════════════════
+// LANGUAGE
+// ═══════════════════════════════════════════════
+function toggleLang(){
+  lang = lang==='en'?'ta':'en';
+  applyLang();
+}
+function applyLang(){
+  const ids = ['logoSub','z1Name','z2Name','z1CountLabel','z2CountLabel',
+    'slTotal','slLoss','slDown','slWorst','ssubTotal','ssubLoss','ssubDown','ssubWorst',
+    'logTitle','filterLabel','clearFilterBtn','thDate','thTime','thZone','thDown','thLoss',
+    'emptyLog','sBreaks','sZ1','sZ2','sDowntime','sLoss',
+    'settingsTitle','rateLabel','dtLabel','saveBtn','resetBtn',
+    'ptToday','ptMonth','ptTotal'];
+  ids.forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=t(id); });
+  document.getElementById('tamilBtn').textContent = t('tamilBtn');
+  document.getElementById('themeBtn').textContent = theme==='dark'?t('themeLight'):t('themeDark');
+  document.getElementById('dBtn1').textContent = t('dBtn');
+  document.getElementById('dRBtn1').textContent = t('dRBtn');
+  document.getElementById('dBtn2').textContent = t('dBtn');
+  document.getElementById('dRBtn2').textContent = t('dRBtn');
+}
+
+// ═══════════════════════════════════════════════
+// ZONE UPDATE
+// ═══════════════════════════════════════════════
+function updateZone(n, status, count, lastTime){
+  const isBrk = status==='BREAK';
+  const card   = document.getElementById(`zoneCard${n}`);
+  const badge  = document.getElementById(`z${n}Badge`);
+  const ind    = document.getElementById(`z${n}Indicator`);
+
+  card.className  = 'zone-card ' + (isBrk?'break-active':'ok');
+  badge.className = 'zone-status-badge ' + (isBrk?'brk':'ok');
+  badge.textContent = isBrk ? t('brk') : t('ok');
+  ind.className   = 'zone-indicator ' + (isBrk?'brk':'ok');
+  ind.textContent = isBrk ? '🔴' : '🟢';
+
+  document.getElementById(`z${n}Count`).textContent = count||0;
+  document.getElementById(`z${n}LastBreak`).textContent = lastTime ? `Last: ${lastTime}` : '—';
+}
+
+// ═══════════════════════════════════════════════
+// BANNER
+// ═══════════════════════════════════════════════
+function showBanner(zone, time){
+  const now = Date.now();
+  if(now - lastBanner < 3000) return;
+  lastBanner = now;
+  const banner = document.getElementById('breakBanner');
+  document.getElementById('bannerText').textContent =
+    `${t('bannerBreak')} ${zone}  —  ${time}`;
+  banner.classList.add('show');
+  setTimeout(()=>banner.classList.remove('show'), 8000);
+}
+function dismissBanner(){ document.getElementById('breakBanner').classList.remove('show') }
+
+// ═══════════════════════════════════════════════
+// PERIOD TABS
+// ═══════════════════════════════════════════════
+let periodData = {};
+function setPeriod(p, el){
+  period = p;
+  document.querySelectorAll('.ptab').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderPeriod();
+}
+function renderPeriod(){
+  const d = periodData[period] || {};
+  document.getElementById('pvBreaks').textContent = d.total||0;
+  document.getElementById('pvZ1').textContent    = d.z1||0;
+  document.getElementById('pvZ2').textContent    = d.z2||0;
+  document.getElementById('pvDown').textContent  = (d.downtime||0)+' '+t('minUnit');
+  document.getElementById('pvLoss').textContent  = '₹'+(d.loss||0);
+  renderMiniChart(d);
+}
+function renderMiniChart(d){
+  const bars   = document.getElementById('chartBars');
+  const labels = document.getElementById('chartLabels');
+  if(!d||!d.total){ bars.innerHTML='<div style="color:var(--text3);font-size:10px;margin:auto">No data</div>'; labels.innerHTML=''; return; }
+  const max = Math.max(d.z1,d.z2,1);
+  bars.innerHTML = `
+    <div class="bar z1" style="height:${(d.z1/max)*100}%;min-height:4px" title="Zone 1: ${d.z1}"></div>
+    <div class="bar z2" style="height:${(d.z2/max)*100}%;min-height:4px" title="Zone 2: ${d.z2}"></div>`;
+  labels.innerHTML = `<div class="chart-label">Z1(${d.z1})</div><div class="chart-label">Z2(${d.z2})</div>`;
+}
+
+// ═══════════════════════════════════════════════
+// LOG TABLE
+// ═══════════════════════════════════════════════
+function renderLog(){
+  let rows = allLog;
+  if(filterDate) rows = rows.filter(r=>r.date===filterDate);
+  const tbody = document.getElementById('logBody');
+  document.getElementById('logCount').textContent = `${rows.length} ${t('entries')}`;
+  if(!rows.length){
+    tbody.innerHTML=`<tr><td colspan="5" class="empty-log">${t('emptyLog')}</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.date||'—'}</td>
+      <td>${r.time||'—'}</td>
+      <td><span class="zone-chip z${r.zone}">Zone ${r.zone}</span></td>
+      <td class="downtime-cell">${r.downtime} min</td>
+      <td class="loss-cell">₹${r.loss}</td>
+    </tr>`).join('');
+}
+function filterLog(){ filterDate=document.getElementById('dateFilter').value; renderLog() }
+function clearFilter(){ filterDate=''; document.getElementById('dateFilter').value=''; renderLog() }
+
+// ═══════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════
+function saveSettings(){
+  const rate = parseFloat(document.getElementById('rateInput').value)||2.5;
+  const dt   = parseFloat(document.getElementById('dtInput').value)||1;
+  fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({rate,downtime:dt})})
+    .then(()=>showToast('Settings saved ✓'));
+}
+function resetAll(){
+  if(!confirm('Reset ALL break data? This cannot be undone.')) return;
+  fetch('/api/reset',{method:'POST'}).then(r=>{
+    if(!r.ok){ showToast('Flask not running — start app.py first'); return; }
+    allLog=[]; renderLog(); showToast('All data reset ✓');
+  }).catch(()=>showToast('Error — is Flask running?'));
+}
+
+// ═══════════════════════════════════════════════
+// MANUAL DEMO BUTTONS
+// ═══════════════════════════════════════════════
+function manualBreak(zone){
+  fetch(`/api/manual_break/${zone}`,{method:'POST'})
+    .then(()=>{ showToast(`Zone ${zone} break triggered`); poll(); });
+}
+function manualRestore(zone){
+  fetch(`/api/manual_restore/${zone}`,{method:'POST'})
+    .then(()=>{ showToast(`Zone ${zone} restored`); poll(); });
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ═══════════════════════════════════════════════
+// POLL STATE
+// ═══════════════════════════════════════════════
+let prevZ1='OK', prevZ2='OK';
+async function poll(){
+  try{
+    const [s,l] = await Promise.all([fetch('/api/state').then(r=>r.json()), fetch('/api/log').then(r=>r.json())]);
+
+    // Zones
+    const live = s.live;
+    updateZone(1, live.z1, s.today.z1, live.last_break_zone===1?live.last_break_time:'');
+    updateZone(2, live.z2, s.today.z2, live.last_break_zone===2?live.last_break_time:'');
+
+    // Banner on new break
+    if(live.z1==='BREAK' && prevZ1==='OK') showBanner(1, live.last_break_time);
+    if(live.z2==='BREAK' && prevZ2==='OK') showBanner(2, live.last_break_time);
+    prevZ1=live.z1; prevZ2=live.z2;
+
+    // Vibration
+    const vib = live.vib===1;
+    document.getElementById('vibDot').className = 'vib-dot'+(vib?' active':'');
+    document.getElementById('vibLabel').textContent = vib?t('vibOn'):t('vibOff');
+
+    // Connection
+    const badge = document.getElementById('connBadge');
+    badge.className = 'conn-badge '+(live.connected?'online':'offline');
+    document.getElementById('connText').textContent = live.connected?t('conn'):t('disconn');
+
+    // Summary stats
+    document.getElementById('svTotal').textContent = s.today.total;
+    document.getElementById('svLoss').textContent  = '₹'+s.today.loss;
+    document.getElementById('svDown').textContent  = s.today.downtime+' min';
+    document.getElementById('svWorst').textContent = 'Zone '+s.today.worst;
+
+    // Period data
+    periodData = {today:s.today, month:s.month, total:s.total};
+    renderPeriod();
+
+    // ThingSpeak
+    const ts = s.thingspeak;
+    document.getElementById('tsZ1').textContent   = ts.field1==1?'BREAK':'OK';
+    document.getElementById('tsZ2').textContent   = ts.field2==1?'BREAK':'OK';
+    document.getElementById('tsB1').textContent   = ts.field3||'0';
+    document.getElementById('tsB2').textContent   = ts.field4||'0';
+    document.getElementById('tsLoss').textContent = '₹'+(ts.field6||'0');
+    document.getElementById('tsBadge').textContent = s.live.ts_connected?'Live':'Offline';
+    document.getElementById('tsLink').href = s.ts_url;
+
+    // Log
+    allLog = l;
+    renderLog();
+
+    // Settings from server
+    document.getElementById('rateInput').value = s.rate_min||2.5;
+    document.getElementById('dtInput').value   = s.dt_display||1;
+
+  } catch(e){ /* Flask not running */ }
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+poll();
+setInterval(poll, 1200);
+applyLang();
+
+// Set today's date as default in filter
+document.getElementById('dateFilter').valueAsDate = new Date();
+</script>
+</body>
+</html>
